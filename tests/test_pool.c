@@ -180,7 +180,9 @@ static int check_cap(void)
 
 static int check_null_args(void)
 {
+    char path[1024];
     xs_error err;
+    xs_db *db = NULL;
     sqlite3 *conn = (sqlite3 *)0x1;
     size_t idle = 99;
     uint64_t opened = 99;
@@ -199,6 +201,20 @@ static int check_null_args(void)
     xs_error_clear(&err);
     T_ASSERT(xs_reader_acquire(NULL, NULL, &err) == XS_INVALID_ARGUMENT);
     T_ASSERT(err.code == XS_INVALID_ARGUMENT);
+
+    xs_test_path(path, sizeof path, "pool_null_args");
+    T_ASSERT(xs_test_remove_db(path) == 0);
+    xs_error_clear(&err);
+    T_ASSERT(xs_open(path, &db, &err) == XS_OK);
+
+    conn = (sqlite3 *)0x1;
+    xs_error_clear(&err);
+    T_ASSERT(xs_reader_acquire(db, NULL, &err) == XS_INVALID_ARGUMENT);
+    T_ASSERT(err.code == XS_INVALID_ARGUMENT);
+    T_ASSERT(err.detail[0] != '\0');
+
+    xs_close(db);
+    T_ASSERT(xs_test_remove_db(path) == 0);
 
     xs_reader_release(NULL, NULL);
     xs_reader_discard(NULL, NULL);

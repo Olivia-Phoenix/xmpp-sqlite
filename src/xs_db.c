@@ -76,7 +76,9 @@ int xs__is_busy_rc(int rc)
 
 /* Switches the file to WAL. Another connection may hold the lock this needs,
  * so busy/locked outcomes and a non-wal row are retried (500 attempts, 10 ms
- * apart). Returns 1 when the journal mode is wal. */
+ * apart). The caller disables SQLite's busy handler while probing so each
+ * attempt fails immediately and the whole retry stays bounded to ~5 s.
+ * Returns 1 when the journal mode is wal. */
 static int enable_wal(sqlite3 *conn, xs_error *err)
 {
     for (int attempt = 0; attempt < 500; attempt++) {
@@ -182,7 +184,11 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
         status = err != NULL && err->code != XS_OK ? err->code : XS_UNAVAILABLE;
         goto fail;
     }
-    rc = sqlite3_busy_timeout(conn, 5000);
+    /* The WAL probe retries busy/locked itself (500 attempts, 10 ms apart),
+     * so disable SQLite's busy handler during the probe. Otherwise each
+     * attempt could block for busy_timeout and the total wait would grow to
+     * minutes under sustained contention. */
+    rc = sqlite3_busy_timeout(conn, 0);
     if (rc != SQLITE_OK) {
         status = xs__status_from_rc(rc);
         xs__set_error_rc(conn, rc, err);
@@ -190,6 +196,12 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
     }
     if (!enable_wal(conn, err)) {
         status = err != NULL && err->code != XS_OK ? err->code : XS_UNAVAILABLE;
+        goto fail;
+    }
+    rc = sqlite3_busy_timeout(conn, 5000);
+    if (rc != SQLITE_OK) {
+        status = xs__status_from_rc(rc);
+        xs__set_error_rc(conn, rc, err);
         goto fail;
     }
     rc = sqlite3_exec(conn, "PRAGMA foreign_keys=ON;", NULL, NULL, NULL);
@@ -230,14 +242,14 @@ void xs_close(xs_db *db)
     }
     for (size_t i = 0; i < db->reader_count; i++) {
         if (db->readers[i] != NULL) {
-            (void)sqlite3_close(db->readers[i]);
+            (void)sqlite3_close_v2(db->readers[i]);
             db->readers[i] = NULL;
         }
     }
     db->reader_count = 0;
     xs__mutex_destroy(&db->pool_mu);
     if (db->writer != NULL) {
-        (void)sqlite3_close(db->writer);
+        (void)sqlite3_close_v2(db->writer);
         db->writer = NULL;
     }
     free(db->path);

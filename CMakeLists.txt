@@ -8,7 +8,12 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(XS_WARNINGS "Enable compiler warnings" ON)
 option(XS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-option(XS_BUILD_TESTS "Build the test suite" ${PROJECT_IS_TOP_LEVEL})
+if("${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
+    set(XS_DEFAULT_BUILD_TESTS ON)
+else()
+    set(XS_DEFAULT_BUILD_TESTS OFF)
+endif()
+option(XS_BUILD_TESTS "Build the test suite" ${XS_DEFAULT_BUILD_TESTS})
 
 function(xs_enable_warnings target)
     if(XS_WARNINGS)

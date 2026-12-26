@@ -12,7 +12,7 @@ foreach(dir_var
         XMPP_I18N_DIR)
     set(${dir_var} "${${dir_var}}" CACHE PATH
         "Path to the ${dir_var} source tree")
-    if(NOT ${dir_var} OR NOT IS_DIRECTORY "${${dir_var}}")
+    if("${${dir_var}}" STREQUAL "" OR NOT IS_DIRECTORY "${${dir_var}}")
         message(FATAL_ERROR
             "${dir_var} must be set to an existing source tree")
     endif()

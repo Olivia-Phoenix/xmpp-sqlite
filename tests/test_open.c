@@ -12,6 +12,7 @@
 
 #ifndef _WIN32
 #include <pthread.h>
+#include <stdatomic.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -273,20 +274,34 @@ static int check_symlinks(void)
 
 typedef struct {
     sqlite3 *conn;
-} wal_release_ctx;
+    atomic_int release;
+} wal_hold_ctx;
 
-static void *wal_release_thread(void *arg)
+static void wal_sleep_ms(unsigned ms)
 {
-    wal_release_ctx *ctx = (wal_release_ctx *)arg;
     struct timespec ts;
 
-    /* Hold the exclusive lock past the connection's 5 s busy_timeout so the
-     * first PRAGMA journal_mode=WAL attempt fails with SQLITE_BUSY; releasing
-     * inside the outer retry window proves xs_open retries. */
-    ts.tv_sec = 5;
-    ts.tv_nsec = 500L * 1000L * 1000L;
+    ts.tv_sec = (time_t)(ms / 1000u);
+    ts.tv_nsec = (long)(ms % 1000u) * 1000000L;
     while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {
         /* Interrupted: nanosleep updated ts with the remaining time. */
+    }
+}
+
+static long elapsed_ms(const struct timespec *start, const struct timespec *end)
+{
+    return (long)(end->tv_sec - start->tv_sec) * 1000L +
+           (long)((end->tv_nsec - start->tv_nsec) / 1000000L);
+}
+
+static void *wal_hold_thread(void *arg)
+{
+    wal_hold_ctx *ctx = (wal_hold_ctx *)arg;
+
+    /* Hold the exclusive lock until the main thread has observed xs_open's
+     * bounded retry window elapse (or released it for the success case). */
+    while (!atomic_load(&ctx->release)) {
+        wal_sleep_ms(10);
     }
     (void)raw_exec(ctx->conn, "ROLLBACK;");
     sqlite3_close(ctx->conn);
@@ -294,17 +309,9 @@ static void *wal_release_thread(void *arg)
     return NULL;
 }
 
-static int check_wal_contention(void)
+static int open_and_lock(const char *path, sqlite3 **out)
 {
-    char path[1024];
     sqlite3 *raw = NULL;
-    wal_release_ctx ctx;
-    pthread_t thread;
-    xs_error err;
-    xs_db *db = NULL;
-
-    xs_test_path(path, sizeof path, "open_wal_contention");
-    T_ASSERT(xs_test_remove_db(path) == 0);
 
     T_ASSERT(sqlite3_open_v2(path, &raw,
         SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) == SQLITE_OK);
@@ -315,12 +322,35 @@ static int check_wal_contention(void)
     T_ASSERT(sqlite3_open_v2(path, &raw,
         SQLITE_OPEN_READWRITE, NULL) == SQLITE_OK);
     T_ASSERT(raw_exec(raw, "BEGIN EXCLUSIVE;") == 0);
+    *out = raw;
+    return 0;
+}
+
+static int check_wal_contention_release(void)
+{
+    char path[1024];
+    sqlite3 *raw = NULL;
+    wal_hold_ctx ctx;
+    pthread_t thread;
+    xs_error err;
+    xs_db *db = NULL;
+    xs_status status;
+
+    xs_test_path(path, sizeof path, "open_wal_release");
+    T_ASSERT(xs_test_remove_db(path) == 0);
+    T_ASSERT(open_and_lock(path, &raw) == 0);
 
     ctx.conn = raw;
-    T_ASSERT(pthread_create(&thread, NULL, wal_release_thread, &ctx) == 0);
+    atomic_init(&ctx.release, 0);
+    T_ASSERT(pthread_create(&thread, NULL, wal_hold_thread, &ctx) == 0);
+
+    /* Release the competing lock well inside the ~5 s retry window so
+     * xs_open must retry and succeed. */
+    wal_sleep_ms(150);
+    atomic_store(&ctx.release, 1);
 
     xs_error_clear(&err);
-    xs_status status = xs_open(path, &db, &err);
+    status = xs_open(path, &db, &err);
     T_ASSERT(pthread_join(thread, NULL) == 0);
     if (status != XS_OK) {
         fprintf(stderr, "xs_open under contention failed: %d: %s\n",
@@ -329,6 +359,48 @@ static int check_wal_contention(void)
     T_ASSERT(status == XS_OK);
     T_ASSERT(db != NULL);
     xs_close(db);
+    T_ASSERT(xs_test_remove_db(path) == 0);
+    return 0;
+}
+
+static int check_wal_contention_timeout(void)
+{
+    char path[1024];
+    sqlite3 *raw = NULL;
+    wal_hold_ctx ctx;
+    pthread_t thread;
+    xs_error err;
+    xs_db *db = NULL;
+    xs_status status;
+    struct timespec start;
+    struct timespec end;
+    long ms;
+
+    xs_test_path(path, sizeof path, "open_wal_timeout");
+    T_ASSERT(xs_test_remove_db(path) == 0);
+    T_ASSERT(open_and_lock(path, &raw) == 0);
+
+    ctx.conn = raw;
+    atomic_init(&ctx.release, 0);
+    T_ASSERT(pthread_create(&thread, NULL, wal_hold_thread, &ctx) == 0);
+
+    xs_error_clear(&err);
+    T_ASSERT(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
+    status = xs_open(path, &db, &err);
+    T_ASSERT(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
+
+    /* Release the competing lock only after xs_open has returned. */
+    atomic_store(&ctx.release, 1);
+    T_ASSERT(pthread_join(thread, NULL) == 0);
+    ms = elapsed_ms(&start, &end);
+
+    T_ASSERT(status == XS_UNAVAILABLE);
+    T_ASSERT(db == NULL);
+    T_ASSERT(err.code == XS_UNAVAILABLE);
+    T_ASSERT(err.detail[0] != '\0');
+    /* Bounded by the 500 x 10 ms retry window, not 5 s per attempt. */
+    T_ASSERT(ms >= 4000);
+    T_ASSERT(ms <= 15000);
     T_ASSERT(xs_test_remove_db(path) == 0);
     return 0;
 }
@@ -351,7 +423,10 @@ int main(void)
     if (check_symlinks() != 0) {
         failed = 1;
     }
-    if (check_wal_contention() != 0) {
+    if (check_wal_contention_release() != 0) {
+        failed = 1;
+    }
+    if (check_wal_contention_timeout() != 0) {
         failed = 1;
     }
 #endif
