@@ -36,6 +36,10 @@ int xs__harden_files(const char *path, xs_error *err);
 struct xs_db {
     sqlite3 *writer;
     char *path;
+    sqlite3 *readers[XS_READ_POOL_MAX];
+    size_t reader_count;
+    uint64_t readers_opened;
+    xs_mutex pool_mu;
 };
 
 #endif

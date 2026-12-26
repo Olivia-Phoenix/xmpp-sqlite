@@ -38,7 +38,8 @@ add_library(xmpp_sqlite STATIC
     third_party/sqlite/sqlite3.c
     src/xs_platform.c
     src/xs_path.c
-    src/xs_db.c)
+    src/xs_db.c
+    src/xs_pool.c)
 target_include_directories(xmpp_sqlite PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/sqlite>
@@ -74,4 +75,15 @@ if(XS_BUILD_TESTS)
     endif()
     add_test(NAME xs_open COMMAND test_open)
     xs_enable_warnings(test_open)
+
+    add_executable(test_pool tests/test_pool.c tests/test_util.c)
+    target_link_libraries(test_pool PRIVATE xmpp_sqlite)
+    target_include_directories(test_pool PRIVATE tests)
+    target_compile_definitions(test_pool PRIVATE
+        XS_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/test-tmp")
+    if(NOT WIN32)
+        target_link_libraries(test_pool PRIVATE Threads::Threads)
+    endif()
+    add_test(NAME xs_pool COMMAND test_pool)
+    xs_enable_warnings(test_pool)
 endif()

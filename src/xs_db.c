@@ -150,9 +150,11 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
         xs__set_error(err, XS_NO_MEMORY, "out of memory");
         return XS_NO_MEMORY;
     }
+    xs__mutex_init(&db->pool_mu);
     size_t path_len = strlen(path);
     db->path = malloc(path_len + 1);
     if (db->path == NULL) {
+        xs__mutex_destroy(&db->pool_mu);
         free(db);
         xs__set_error(err, XS_NO_MEMORY, "out of memory");
         return XS_NO_MEMORY;
@@ -215,6 +217,7 @@ fail:
         sqlite3_close(db->writer);
         db->writer = NULL;
     }
+    xs__mutex_destroy(&db->pool_mu);
     free(db->path);
     free(db);
     return status;
@@ -225,6 +228,14 @@ void xs_close(xs_db *db)
     if (db == NULL) {
         return;
     }
+    for (size_t i = 0; i < db->reader_count; i++) {
+        if (db->readers[i] != NULL) {
+            (void)sqlite3_close(db->readers[i]);
+            db->readers[i] = NULL;
+        }
+    }
+    db->reader_count = 0;
+    xs__mutex_destroy(&db->pool_mu);
     if (db->writer != NULL) {
         (void)sqlite3_close(db->writer);
         db->writer = NULL;
