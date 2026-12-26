@@ -1,0 +1,9 @@
+SQLite amalgamation (sqlite3.c, sqlite3.h, sqlite3ext.h)
+
+Version: 3.55.0 (2026)
+Source: https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
+SHA-256 of the downloaded zip: C3408626159420E3096FF78825648787EB92E3E1250ECBAE1EA096CFEB1FD782
+
+SQLite is in the public domain (https://sqlite.org/copyright.html).
+The three files in this directory are copied unmodified from the amalgamation
+archive above.
