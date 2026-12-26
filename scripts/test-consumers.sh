@@ -11,6 +11,7 @@ cmake -S tests/consumers -B build/consumers -G Ninja \
   -DXMPP_PERSISTENCE_DIR="$root/xmpp-persistence" \
   -DXMPP_I18N_DIR="$root/xmpp-i18n" \
   -DXMPP_CRYPTO_DIR="$root/xmpp-crypto" \
+  -DOP_HASHTABLE_DIR="$root/op_hashtable" \
   -DCMAKE_PREFIX_PATH="$prefix"
 cmake --build build/consumers
 ctest --test-dir build/consumers --output-on-failure

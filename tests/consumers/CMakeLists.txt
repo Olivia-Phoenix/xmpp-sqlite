@@ -10,7 +10,8 @@ foreach(dir_var
         XMPP_AUTH_DIR
         XMPP_PERSISTENCE_DIR
         XMPP_I18N_DIR
-        XMPP_CRYPTO_DIR)
+        XMPP_CRYPTO_DIR
+        OP_HASHTABLE_DIR)
     set(${dir_var} "${${dir_var}}" CACHE PATH
         "Path to the ${dir_var} source tree")
     if("${${dir_var}}" STREQUAL "" OR NOT IS_DIRECTORY "${${dir_var}}")
