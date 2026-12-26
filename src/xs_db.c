@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static xs_status status_from_rc(int rc)
+xs_status xs__status_from_rc(int rc)
 {
     if (rc == SQLITE_OK) {
         return XS_OK;
@@ -50,7 +50,7 @@ void xs__set_error(xs_error *err, xs_status code, const char *detail)
 
 void xs__set_error_rc(sqlite3 *conn, int rc, xs_error *err)
 {
-    xs_status status = status_from_rc(rc);
+    xs_status status = xs__status_from_rc(rc);
     const char *detail;
 
     if (status == XS_OK) {
@@ -167,7 +167,7 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
             SQLITE_OPEN_FULLMUTEX,
         NULL);
     if (rc != SQLITE_OK) {
-        status = status_from_rc(rc);
+        status = xs__status_from_rc(rc);
         if (conn != NULL) {
             xs__set_error_rc(conn, rc, err);
             sqlite3_close(conn);
@@ -184,7 +184,7 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
     }
     rc = sqlite3_busy_timeout(conn, 5000);
     if (rc != SQLITE_OK) {
-        status = status_from_rc(rc);
+        status = xs__status_from_rc(rc);
         xs__set_error_rc(conn, rc, err);
         goto fail;
     }
@@ -194,13 +194,13 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
     }
     rc = sqlite3_exec(conn, "PRAGMA foreign_keys=ON;", NULL, NULL, NULL);
     if (rc != SQLITE_OK) {
-        status = status_from_rc(rc);
+        status = xs__status_from_rc(rc);
         xs__set_error_rc(conn, rc, err);
         goto fail;
     }
     rc = sqlite3_exec(conn, "PRAGMA synchronous=FULL;", NULL, NULL, NULL);
     if (rc != SQLITE_OK) {
-        status = status_from_rc(rc);
+        status = xs__status_from_rc(rc);
         xs__set_error_rc(conn, rc, err);
         goto fail;
     }

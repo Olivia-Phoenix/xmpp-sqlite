@@ -25,6 +25,7 @@ void xs__mutex_unlock(xs_mutex *m);
 void xs__sleep_ms(unsigned ms);
 
 void xs__set_error(xs_error *err, xs_status code, const char *detail);
+xs_status xs__status_from_rc(int rc);
 void xs__set_error_rc(sqlite3 *conn, int rc, xs_error *err);
 int xs__is_busy_rc(int rc);
 

@@ -1,6 +1,7 @@
 #ifndef XMPP_SQLITE_H
 #define XMPP_SQLITE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <sqlite3.h>
@@ -34,5 +35,25 @@ xs_status xs_reader_acquire(xs_db *db, sqlite3 **out, xs_error *err);
 void xs_reader_release(xs_db *db, sqlite3 *conn);
 void xs_reader_discard(xs_db *db, sqlite3 *conn);
 void xs_pool_stats(xs_db *db, size_t *idle, uint64_t *opened);
+
+xs_status xs_exec(sqlite3 *conn, const char *sql, xs_error *err);
+xs_status xs_prepare(sqlite3 *conn, const char *sql, sqlite3_stmt **out,
+                     xs_error *err);
+xs_status xs_bind_text(sqlite3_stmt *stmt, int idx, const char *s,
+                       xs_error *err);
+xs_status xs_bind_blob(sqlite3_stmt *stmt, int idx, const void *data,
+                       size_t len, xs_error *err);
+xs_status xs_bind_int64(sqlite3_stmt *stmt, int idx, int64_t value,
+                        xs_error *err);
+xs_status xs_bind_null(sqlite3_stmt *stmt, int idx, xs_error *err);
+xs_status xs_step_done(sqlite3_stmt *stmt, xs_error *err);
+xs_status xs_step_row(sqlite3_stmt *stmt, bool *has_row, xs_error *err);
+xs_status xs_reset(sqlite3_stmt *stmt, xs_error *err);
+void xs_finalize(sqlite3_stmt *stmt);
+xs_status xs_dup_column_text(sqlite3_stmt *stmt, int col, bool required,
+                             char **out, xs_error *err);
+char *xs_strdup(const char *s);
+xs_status xs_read_user_version(sqlite3 *conn, int *out, xs_error *err);
+xs_status xs_check_integrity(sqlite3 *conn, bool quick, xs_error *err);
 
 #endif
