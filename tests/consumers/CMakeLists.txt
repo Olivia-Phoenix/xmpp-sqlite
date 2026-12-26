@@ -45,6 +45,7 @@ target_compile_definitions(test_consumers PRIVATE
     XS_CONSUMERS_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp")
 if(MSVC)
     target_compile_options(test_consumers PRIVATE /W4)
+    target_compile_definitions(test_consumers PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(test_consumers PRIVATE
         -Wall -Wextra -Wpedantic)

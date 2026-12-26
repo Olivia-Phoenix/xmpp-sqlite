@@ -1,0 +1,77 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "_linux-base",
+      "hidden": true,
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../build/consumers-${presetName}",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/bin/clang-18",
+        "CMAKE_PREFIX_PATH": "$env{HOME}/.local/xmpp-deps"
+      }
+    },
+    {
+      "name": "_win-base",
+      "hidden": true,
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "generator": "Visual Studio 17 2022",
+      "architecture": { "value": "ARM64", "strategy": "set" },
+      "binaryDir": "${sourceDir}/../../build/consumers-${presetName}",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../../../deps/msvc-arm64"
+      }
+    },
+    {
+      "name": "linux-debug",
+      "inherits": "_linux-base",
+      "displayName": "Linux Clang 18 Debug (consumers)",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "XMPP_SQLITE_DIR": "${sourceDir}/../..",
+        "XMPP_AUTH_DIR": "${sourceDir}/../../../xmpp-auth",
+        "XMPP_PERSISTENCE_DIR": "${sourceDir}/../../../xmpp-persistence",
+        "XMPP_I18N_DIR": "${sourceDir}/../../../xmpp-i18n",
+        "XMPP_CRYPTO_DIR": "${sourceDir}/../../../xmpp-crypto",
+        "OP_HASHTABLE_DIR": "${sourceDir}/../../../op_hashtable",
+        "XS_WARNINGS_AS_ERRORS": "ON",
+        "XA_WARNINGS_AS_ERRORS": "ON",
+        "XMP_WARNINGS_AS_ERRORS": "ON",
+        "XI_WARNINGS_AS_ERRORS": "ON",
+        "XC_WARNINGS_AS_ERRORS": "ON",
+        "OH_WARNINGS_AS_ERRORS": "ON",
+        "XP_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "win-debug",
+      "inherits": "_win-base",
+      "displayName": "Windows MSVC ARM64 Debug (consumers)",
+      "cacheVariables": {
+        "XMPP_SQLITE_DIR": "${sourceDir}/../..",
+        "XMPP_AUTH_DIR": "${sourceDir}/../../../xmpp-auth",
+        "XMPP_PERSISTENCE_DIR": "${sourceDir}/../../../xmpp-persistence",
+        "XMPP_I18N_DIR": "${sourceDir}/../../../xmpp-i18n",
+        "XMPP_CRYPTO_DIR": "${sourceDir}/../../../xmpp-crypto",
+        "OP_HASHTABLE_DIR": "${sourceDir}/../../../op_hashtable",
+        "XS_WARNINGS_AS_ERRORS": "ON",
+        "XA_WARNINGS_AS_ERRORS": "ON",
+        "XMP_WARNINGS_AS_ERRORS": "ON",
+        "XI_WARNINGS_AS_ERRORS": "ON",
+        "XC_WARNINGS_AS_ERRORS": "ON",
+        "OH_WARNINGS_AS_ERRORS": "ON",
+        "XP_WARNINGS_AS_ERRORS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "win-debug", "configurePreset": "win-debug", "configuration": "Debug" }
+  ],
+  "testPresets": [
+    { "name": "linux-debug", "configurePreset": "linux-debug", "output": { "outputOnFailure": true } },
+    { "name": "win-debug", "configurePreset": "win-debug", "configuration": "Debug", "output": { "outputOnFailure": true } }
+  ]
+}
