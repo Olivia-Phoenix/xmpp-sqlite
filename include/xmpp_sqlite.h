@@ -22,6 +22,11 @@ typedef enum {
     XS_CONFLICT
 } xs_status;
 
+typedef enum {
+    XS_SYNC_FULL = 0,
+    XS_SYNC_NORMAL = 1
+} xs_sync_mode;
+
 typedef struct {
     xs_status code;
     char detail[XS_ERROR_DETAIL_MAX];
@@ -48,11 +53,15 @@ typedef struct xs_db xs_db;
  *   final cleanup of any leaked statements and connections.
  * - xs_pool_stats() reports read-only counts: idle readers currently pooled
  *   and readers opened since xs_open().
+ * - xs_open() uses synchronous=FULL. xs_open_with_sync() accepts FULL or
+ *   NORMAL; NORMAL can lose recent commits on power loss or OS crash.
  */
 
 const char *xs_version(void);
 void xs_error_clear(xs_error *err);
 xs_status xs_open(const char *path, xs_db **out, xs_error *err);
+xs_status xs_open_with_sync(const char *path, xs_sync_mode sync, xs_db **out,
+                            xs_error *err);
 void xs_close(xs_db *db);
 sqlite3 *xs_writer(xs_db *db);
 

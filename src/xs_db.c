@@ -123,16 +123,27 @@ static int enable_wal(sqlite3 *conn, xs_error *err)
 
 xs_status xs_open(const char *path, xs_db **out, xs_error *err)
 {
+    return xs_open_with_sync(path, XS_SYNC_FULL, out, err);
+}
+
+xs_status xs_open_with_sync(const char *path, xs_sync_mode sync, xs_db **out,
+                            xs_error *err)
+{
     xs_status status = XS_UNAVAILABLE;
     xs_db *db;
     sqlite3 *conn = NULL;
     int rc;
+    const char *sync_sql;
 
     if (err != NULL) {
         xs_error_clear(err);
     }
     if (out != NULL) {
         *out = NULL;
+    }
+    if (sync != XS_SYNC_FULL && sync != XS_SYNC_NORMAL) {
+        xs__set_error(err, XS_INVALID_ARGUMENT, "invalid synchronous mode");
+        return XS_INVALID_ARGUMENT;
     }
     if (path == NULL || path[0] == '\0' || out == NULL) {
         xs__set_error(err, XS_INVALID_ARGUMENT, "path and out are required");
@@ -210,7 +221,9 @@ xs_status xs_open(const char *path, xs_db **out, xs_error *err)
         xs__set_error_rc(conn, rc, err);
         goto fail;
     }
-    rc = sqlite3_exec(conn, "PRAGMA synchronous=FULL;", NULL, NULL, NULL);
+    sync_sql = sync == XS_SYNC_NORMAL ? "PRAGMA synchronous=NORMAL;"
+                                      : "PRAGMA synchronous=FULL;";
+    rc = sqlite3_exec(conn, sync_sql, NULL, NULL, NULL);
     if (rc != SQLITE_OK) {
         status = xs__status_from_rc(rc);
         xs__set_error_rc(conn, rc, err);

@@ -145,6 +145,32 @@ static int check_fresh_open(void)
     return 0;
 }
 
+static int check_sync_modes(void)
+{
+    char path[1024];
+    xs_error err;
+    xs_db *db = (xs_db *)0x1;
+    int value = -1;
+
+    xs_test_path(path, sizeof path, "open_sync_normal");
+    T_ASSERT(xs_test_remove_db(path) == 0);
+    T_ASSERT(xs_open_with_sync(path, XS_SYNC_NORMAL, &db, &err) == XS_OK);
+    T_ASSERT(db != NULL);
+    T_ASSERT(query_int(xs_writer(db), "PRAGMA synchronous;", &value) == 0);
+    T_ASSERT(value == 1);
+    xs_close(db);
+    T_ASSERT(xs_test_remove_db(path) == 0);
+
+    db = (xs_db *)0x1;
+    xs_error_clear(&err);
+    T_ASSERT(xs_open_with_sync(path, (xs_sync_mode)2, &db, &err) ==
+             XS_INVALID_ARGUMENT);
+    T_ASSERT(db == NULL);
+    T_ASSERT(err.code == XS_INVALID_ARGUMENT);
+    T_ASSERT(err.detail[0] != '\0');
+    return 0;
+}
+
 #ifndef _WIN32
 static int check_private_file(const char *path)
 {
@@ -414,6 +440,9 @@ int main(void)
         failed = 1;
     }
     if (check_fresh_open() != 0) {
+        failed = 1;
+    }
+    if (check_sync_modes() != 0) {
         failed = 1;
     }
 #ifndef _WIN32

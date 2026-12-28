@@ -9,7 +9,9 @@ connection plus a read-only connection pool (lazy open, reuse, cap 8 idle) and
 shared statement/result helpers (exec, prepare, bind, step, reset, column copy,
 `user_version`, integrity check). Every connection applies the auth protections:
 `SQLITE_OPEN_NOFOLLOW`, symlink-free path and parent components, 0600 on POSIX,
-`busy_timeout=5000`, WAL retry, `foreign_keys=ON`, `synchronous=FULL`.
+`busy_timeout=5000`, WAL retry, `foreign_keys=ON`, and `synchronous`
+(`xs_open()` defaults to `FULL`; `xs_open_with_sync()` selects `FULL` or
+`NORMAL`, where `NORMAL` can lose recent commits on power loss).
 
 - **Presets:** `linux-debug`, `linux-release`, `linux-asan`, `linux-tsan` and
   `win-debug`, all with `XS_WARNINGS_AS_ERRORS=ON`. From the repo: `cmake --preset <p>`,
