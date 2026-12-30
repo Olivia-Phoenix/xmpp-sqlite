@@ -40,19 +40,32 @@ typedef struct xs_db xs_db;
  * - Functions taking an xs_error * clear it to XS_OK with an empty detail on
  *   success. On failure they set err->code and a NUL-terminated detail
  *   message truncated to XS_ERROR_DETAIL_MAX - 1 bytes. err may be NULL.
+ * - Threading: each SQLite connection has exactly one owning thread at a time
+ *   and must not be used by two threads concurrently. The only settings that
+ *   may be shared across threads are the xs_db handle and the reader pool.
  * - xs_writer() returns a borrowed writer connection owned by xs_db; callers
- *   must serialize access to it.
- * - The reader pool is internally locked. xs_reader_acquire() returns a
- *   read-only, query_only connection, reusing an idle pooled connection or
- *   opening a new one when the pool is empty.
+ *   must serialize access to it. At most one write transaction may exist on
+ *   the writer connection, and its BEGIN/operations/COMMIT or ROLLBACK must
+ *   run on the thread that began it. WAL allows reader connections to run
+ *   concurrently with that single writer transaction.
+ * - The reader pool is internally locked. xs_reader_acquire() may be called
+ *   concurrently from multiple threads and returns an exclusive read-only,
+ *   query_only connection lease: the same connection is never checked out to
+ *   two callers at once, reusing an idle pooled connection or opening a new
+ *   one when the pool is empty. A caller must use the connection for one
+ *   read transaction on its own thread, finalize its statements, and then
+ *   call xs_reader_release() (return to pool) or xs_reader_discard() (close)
+ *   exactly once; no connection (including a leased reader) may cross
+ *   threads while checked out. A single transaction never crosses threads.
  * - Strings returned by xs_dup_column_text() and xs_strdup() are malloc-owned
  *   by the caller.
  * - xs_close() must not be called while a reader is checked out or
  *   concurrently with any other pool use. Callers must release or discard
  *   readers and finalize/cancel statements first; sqlite3_close_v2 defers
  *   final cleanup of any leaked statements and connections.
- * - xs_pool_stats() reports read-only counts: idle readers currently pooled
- *   and readers opened since xs_open().
+ * - xs_pool_stats() is thread-safe with pool acquire/release and reports
+ *   read-only counts: idle readers currently pooled and readers opened since
+ *   xs_open().
  * - xs_open() uses synchronous=FULL. xs_open_with_sync() accepts FULL or
  *   NORMAL; NORMAL can lose recent commits on power loss or OS crash.
  */

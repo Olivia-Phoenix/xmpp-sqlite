@@ -1,0 +1,11 @@
+# ThreadSanitizer suppressions for vendored SQLite 3.55.0.
+#
+# These functions access the WAL-index shared-memory header using a
+# double-read/write plus memory-barrier protocol that SQLite documents as
+# benign TSAN false positives (see tag-20200519-1 in
+# ../xmpp-sqlite/third_party/sqlite/sqlite3.c). SQLite only disables
+# instrumentation for them under Clang, not GCC, so suppress them here.
+race:walIndexWriteHdr
+race:walIndexTryHdr
+race:walTryBeginRead
+race:walIndexRecover
